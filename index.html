@@ -3,71 +3,64 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>CW Smart Care - จุดสแกนใบหน้าอัจฉริยะ (v2)</title>
+  <title>CW Smart Care - จุดสแกนใบหน้าเดินผ่านอัตโนมัติ (v3 Walk-Through)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
-  <style>
-    body { font-family: 'Sarabun', sans-serif; }
-    .mirror-view { transform: scaleX(-1); }
-  </style>
+  <style>body { font-family: 'Sarabun', sans-serif; }</style>
 </head>
 <body class="bg-slate-950 text-white min-h-screen flex flex-col">
 
-  <!-- Header -->
-  <header class="bg-red-900/95 border-b border-red-800 px-3 md:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg z-20">
+  <!-- Header เปลี่ยนสีอัตโนมัติตามเวลาตัดสาย (เขียว = เข้าเรียนปกติ / แดง = มาสาย) -->
+  <header id="topHeader" class="bg-emerald-900 border-b border-white/15 px-3 md:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg transition-colors duration-500 z-20">
     <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-full bg-white text-red-900 font-bold flex items-center justify-center text-xs shadow">CW</div>
+      <div class="w-10 h-10 rounded-full bg-white text-slate-900 font-bold flex items-center justify-center text-xs shadow">CW</div>
       <div>
-        <h1 class="font-bold text-sm md:text-base leading-tight">CW Smart Care — สแกนใบหน้าอัจฉริยะ</h1>
-        <p class="text-[11px] text-red-200" id="statusBar">กำลังเชื่อมต่อฐานข้อมูล...</p>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-sm md:text-base leading-tight">CW Smart Care — Walk-Through AI</h1>
+          <span id="modePill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white">🟢 เข้าโรงเรียนปกติ</span>
+        </div>
+        <p class="text-[11px] text-white/80" id="statusBar">กำลังโหลดฐานข้อมูลใบหน้า...</p>
       </div>
     </div>
-    <div class="flex items-center gap-1.5 text-xs">
-      <span id="dbBadge" class="px-2.5 py-1 rounded-full bg-white/15 font-bold">0 คน</span>
-      <button onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold" title="เต็มหน้าจอ">⛶ เต็มจอ</button>
-      <button onclick="document.getElementById('cfgModal').classList.remove('hidden')" class="px-2.5 py-1.5 rounded-xl bg-white text-red-900 font-bold">⚙️</button>
+    <div class="flex items-center gap-2 text-xs">
+      <span id="liveClock" class="font-mono font-bold text-sm md:text-base bg-black/30 px-3 py-1 rounded-xl">00:00:00</span>
+      <span id="queueBadge" class="px-2.5 py-1 rounded-full bg-white/15 font-bold">คิวรอส่ง: 0</span>
+      <button onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-xl bg-black/30 hover:bg-black/50 font-bold">⛶ เต็มจอ</button>
+      <button onclick="document.getElementById('cfgModal').classList.remove('hidden')" class="px-2.5 py-1.5 rounded-xl bg-white text-slate-900 font-bold">⚙️</button>
     </div>
   </header>
 
-  <!-- Main Kiosk Camera Area -->
+  <!-- Main Kiosk Camera -->
   <main class="flex-1 w-full max-w-5xl mx-auto p-2.5 md:p-4 flex flex-col items-center gap-3">
-    <!-- กล่องกล้องขนาดใหญ่ (รองรับทั้งมือถือแนวตั้งและคอมแนวนอน) -->
-    <div id="camContainer" class="relative w-full h-[64vh] md:h-[70vh] bg-black rounded-3xl overflow-hidden border-2 border-slate-700 shadow-2xl flex items-center justify-center">
+    <div class="relative w-full h-[64vh] md:h-[70vh] bg-black rounded-3xl overflow-hidden border-2 border-slate-700 shadow-2xl flex items-center justify-center">
       <video id="camVideo" autoplay muted playsinline class="w-full h-full object-cover"></video>
       <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
 
-      <!-- เส้นไกด์กลางจอช่วยจัดระยะใบหน้า -->
-      <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div class="w-52 h-64 md:w-64 md:h-80 border-2 border-white/25 rounded-3xl relative">
-          <span class="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-sky-400/80 rounded-tl-xl"></span>
-          <span class="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-sky-400/80 rounded-tr-xl"></span>
-          <span class="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-sky-400/80 rounded-bl-xl"></span>
-          <span class="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-sky-400/80 rounded-br-xl"></span>
-        </div>
-      </div>
-
-      <!-- แถบสถานะด้านล่างกล้อง -->
       <div id="liveBanner" class="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md px-4 py-2.5 rounded-2xl text-center text-sm md:text-base font-bold text-emerald-300 border border-white/10">
-        กดปุ่ม "📷 เริ่มเปิดกล้อง" ด้านล่างเพื่อสแกน
+        กดปุ่ม "📷 เริ่มเปิดกล้อง" ด้านล่างเพื่อเริ่มตรวจจับเดินผ่าน (จับพร้อมกันได้หลายคน)
       </div>
     </div>
 
     <!-- ปุ่มควบคุม -->
     <div class="flex flex-wrap items-center justify-center gap-2 text-xs md:text-sm font-bold w-full">
       <button id="btnToggleCam" onclick="toggleScanner()" class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg">📷 เริ่มเปิดกล้อง</button>
-      <button id="btnSwitchCam" onclick="switchCameraFacing()" class="px-4 py-3 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white shadow-lg">🔄 สลับกล้อง (หน้า/หลัง)</button>
+      <button onclick="switchCameraFacing()" class="px-4 py-3 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white shadow-lg">🔄 สลับกล้อง (หน้า/หลัง)</button>
+      <button onclick="flushBatchQueue()" class="px-4 py-3 rounded-2xl bg-indigo-700 hover:bg-indigo-800 text-white shadow-lg">☁️ ส่งข้อมูลทันที</button>
       <label class="flex items-center gap-2 bg-slate-800 px-3.5 py-3 rounded-2xl border border-slate-700 cursor-pointer text-xs">
         <input type="checkbox" id="chkForceLate" class="w-4 h-4 accent-red-600">
         <span>บังคับบันทึก "มาสาย"</span>
       </label>
     </div>
 
-    <!-- ประวัติการสแกนล่าสุดแบบกะทัดรัด -->
+    <!-- ประวัติการสแกนวันนี้ -->
     <div class="w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
-      <div class="flex justify-between items-center mb-1.5">
-        <h2 class="text-xs font-bold text-slate-400">ประวัติการสแกนล่าสุด</h2>
-        <button onclick="loadFaceDb()" class="text-[11px] text-sky-400 hover:underline font-semibold">↻ รีเฟรชฐานข้อมูลใบหน้า</button>
+      <div class="flex justify-between items-center mb-1.5 text-xs">
+        <h2 class="font-bold text-slate-400">สแกนเข้าโรงเรียนวันนี้: <span id="todayCount" class="text-emerald-400">0</span> คน</h2>
+        <div class="space-x-3">
+          <button onclick="loadFaceDb()" class="text-sky-400 hover:underline font-semibold">↻ รีเฟรชฐานข้อมูล</button>
+          <button onclick="clearTodayLocalCache()" class="text-rose-400 hover:underline font-semibold">ล้างแคชวันนี้</button>
+        </div>
       </div>
       <div id="scanHistory" class="space-y-1 text-xs max-h-28 overflow-y-auto text-slate-200">
         <p class="text-slate-500">ยังไม่มีรายการสแกน</p>
@@ -75,22 +68,13 @@
     </div>
   </main>
 
-  <!-- Config Modal (แก้ได้ภายหลังหากเปลี่ยน URL/Key) -->
+  <!-- Config Modal -->
   <div id="cfgModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
     <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-3 text-sm">
       <h3 class="font-bold text-base text-white">ตั้งค่าการเชื่อมต่อ CW Smart Care</h3>
-      <div>
-        <label class="block text-xs text-slate-300 mb-1">Web App URL (ลงท้ายด้วย /exec)</label>
-        <input type="url" id="inpGasUrl" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white">
-      </div>
-      <div>
-        <label class="block text-xs text-slate-300 mb-1">DEVICE_API_KEY</label>
-        <input type="text" id="inpApiKey" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white font-mono">
-      </div>
-      <div>
-        <label class="block text-xs text-slate-300 mb-1">ชื่อจุดสแกน (Device ID)</label>
-        <input type="text" id="inpDeviceId" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white">
-      </div>
+      <div><label class="block text-xs text-slate-300 mb-1">Web App URL (/exec)</label><input type="url" id="inpGasUrl" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white"></div>
+      <div><label class="block text-xs text-slate-300 mb-1">DEVICE_API_KEY</label><input type="text" id="inpApiKey" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white font-mono"></div>
+      <div><label class="block text-xs text-slate-300 mb-1">ชื่อจุดสแกน (Device ID)</label><input type="text" id="inpDeviceId" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white"></div>
       <div class="flex gap-2 pt-2">
         <button onclick="document.getElementById('cfgModal').classList.add('hidden')" class="flex-1 py-2 rounded-xl border border-slate-600 text-xs font-bold">ปิด</button>
         <button onclick="saveConfig()" class="flex-1 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">บันทึก & โหลดข้อมูล</button>
@@ -99,38 +83,69 @@
   </div>
 
   <script>
-    // =========================================================================
-    // ตั้งค่าแบบ B: ฝัง Web App URL และ API Key ไว้ในโค้ดเลย (เปิดเครื่องไหนก็ใช้ได้ทันที)
-    // =========================================================================
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxjNG_TBr8DQtjnzD_VZDx9goDbax6CUfLlvzMjvkOCaVJk6EEqouc90wSMcB-6TIY0jw/exec';
     const DEFAULT_API_KEY = 'CW-FINGER-2569';
     const DEFAULT_DEVICE_ID = 'GATE_FACE_01';
-
     const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+
     let GAS_URL = localStorage.getItem('cw_gas_url') || DEFAULT_GAS_URL;
     let API_KEY = localStorage.getItem('cw_api_key') || DEFAULT_API_KEY;
     let DEVICE_ID = localStorage.getItem('cw_device_id') || DEFAULT_DEVICE_ID;
 
     let FACE_DB = {}, faceMatcher = null, modelsLoaded = false, running = false;
-    let stream = null, loopTimer = null, facingMode = 'user';
-    const cooldown = {};
+    let stream = null, loopTimer = null, batchTimer = null, wakeLockObj = null;
+    let facingMode = 'user', cutoffTime = '08:00', isSyncing = false;
+
+    const todayKey = () => 'cw_scanned_' + new Date().toISOString().slice(0, 10);
+    let scannedToday = JSON.parse(localStorage.getItem(todayKey()) || '{}');
+    let pendingQueue = [];
 
     window.onload = () => {
       document.getElementById('inpGasUrl').value = GAS_URL;
       document.getElementById('inpApiKey').value = API_KEY;
       document.getElementById('inpDeviceId').value = DEVICE_ID;
+      document.getElementById('todayCount').textContent = Object.keys(scannedToday).length;
+      updateClockAndMode();
+      setInterval(updateClockAndMode, 1000);
       loadFaceDb();
+      batchTimer = setInterval(flushBatchQueue, 5000); // ส่งรวบยอดทุก 5 วินาที
     };
+
+    function updateClockAndMode() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      const timeStr = `${hh}:${mm}:${ss}`;
+      document.getElementById('liveClock').textContent = timeStr;
+
+      const isLateNow = document.getElementById('chkForceLate').checked || (`${hh}:${mm}` > cutoffTime);
+      const hdr = document.getElementById('topHeader'), pill = document.getElementById('modePill');
+      if (isLateNow) {
+        hdr.className = 'bg-red-900 border-b border-white/15 px-3 md:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg transition-colors duration-500 z-20';
+        pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500 text-white';
+        pill.textContent = `🔴 โหมดมาสาย (หลัง ${cutoffTime})`;
+      } else {
+        hdr.className = 'bg-emerald-900 border-b border-white/15 px-3 md:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg transition-colors duration-500 z-20';
+        pill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500 text-white';
+        pill.textContent = `🟢 เข้าเรียนปกติ (ก่อน ${cutoffTime})`;
+      }
+    }
 
     function saveConfig() {
       GAS_URL = document.getElementById('inpGasUrl').value.trim() || DEFAULT_GAS_URL;
       API_KEY = document.getElementById('inpApiKey').value.trim() || DEFAULT_API_KEY;
       DEVICE_ID = document.getElementById('inpDeviceId').value.trim() || DEFAULT_DEVICE_ID;
-      localStorage.setItem('cw_gas_url', GAS_URL);
-      localStorage.setItem('cw_api_key', API_KEY);
-      localStorage.setItem('cw_device_id', DEVICE_ID);
+      localStorage.setItem('cw_gas_url', GAS_URL); localStorage.setItem('cw_api_key', API_KEY); localStorage.setItem('cw_device_id', DEVICE_ID);
       document.getElementById('cfgModal').classList.add('hidden');
       loadFaceDb();
+    }
+
+    function clearTodayLocalCache() {
+      if (!confirm('ล้างประวัติการจำสแกนซ้ำของวันนี้ในเครื่องนี้?')) return;
+      scannedToday = {}; localStorage.removeItem(todayKey());
+      document.getElementById('todayCount').textContent = '0';
+      document.getElementById('scanHistory').innerHTML = '<p class="text-slate-500">ล้างแคชแล้ว</p>';
     }
 
     function toggleFullscreen() {
@@ -138,13 +153,17 @@
       else document.exitFullscreen().catch(() => {});
     }
 
+    async function requestWakeLock() {
+      try { if ('wakeLock' in navigator) wakeLockObj = await navigator.wakeLock.request('screen'); } catch (e) {}
+    }
+
     function beep() {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.connect(g); g.connect(ctx.destination);
-        o.frequency.value = 960; g.gain.value = 0.2;
-        o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 150);
+        o.frequency.value = 980; g.gain.value = 0.18;
+        o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 120);
       } catch (e) {}
     }
 
@@ -152,60 +171,46 @@
       document.getElementById('statusBar').textContent = 'กำลังโหลดฐานข้อมูลใบหน้า...';
       try {
         const res = await fetch(GAS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ apiKey: API_KEY, action: 'GET_FACE_DB' })
         });
         const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'โหลดข้อมูลไม่สำเร็จ');
+        if (!data.ok) throw new Error(data.error || 'โหลดไม่สำเร็จ');
         FACE_DB = data.db || {};
-        document.getElementById('dbBadge').textContent = data.count + ' คน';
-        document.getElementById('statusBar').textContent = 'พร้อมใช้งาน • ตัดสาย ' + (data.cutoffTime || '08:00') + ' น.';
+        if (data.cutoffTime) cutoffTime = data.cutoffTime;
+        document.getElementById('statusBar').textContent = `ฐานข้อมูล ${data.count} คน • ตัดสาย ${cutoffTime} น. • ส่งรวบยอดทุก 5 วิ`;
         buildMatcher();
-      } catch (e) {
-        document.getElementById('statusBar').textContent = 'เชื่อมต่อไม่สำเร็จ (กด ⚙️ ตรวจสอบ URL)';
-      }
+      } catch (e) { document.getElementById('statusBar').textContent = 'เชื่อมต่อไม่สำเร็จ (กด ⚙️ ตรวจสอบ URL)'; }
     }
 
     function buildMatcher() {
       if (typeof faceapi === 'undefined') return;
       const labeled = [];
       Object.values(FACE_DB).forEach(st => {
-        if (st.descriptors && st.descriptors.length) {
-          labeled.push(new faceapi.LabeledFaceDescriptors(st.id, st.descriptors.map(d => new Float32Array(d))));
-        }
+        if (st.descriptors && st.descriptors.length) labeled.push(new faceapi.LabeledFaceDescriptors(st.id, st.descriptors.map(d => new Float32Array(d))));
       });
       faceMatcher = labeled.length ? new faceapi.FaceMatcher(labeled, 0.45) : null;
     }
 
     async function switchCameraFacing() {
       facingMode = (facingMode === 'user') ? 'environment' : 'user';
-      if (running) {
-        stopCameraOnly();
-        await startCameraStream();
-      } else {
-        document.getElementById('liveBanner').textContent = 'เลือกโหมด: ' + (facingMode === 'user' ? 'กล้องหน้า' : 'กล้องหลัง');
-      }
+      if (running) { stopCameraOnly(); await startCameraStream(); }
     }
 
     function stopCameraOnly() {
-      if (loopTimer) clearInterval(loopTimer);
-      loopTimer = null;
-      if (stream) stream.getTracks().forEach(t => t.stop());
-      stream = null;
-      const canvas = document.getElementById('overlayCanvas');
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (loopTimer) clearInterval(loopTimer); loopTimer = null;
+      if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+      const c = document.getElementById('overlayCanvas'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
     }
 
     async function toggleScanner() {
       if (running) {
-        stopCameraOnly();
-        running = false;
+        stopCameraOnly(); running = false;
         document.getElementById('btnToggleCam').textContent = '📷 เริ่มเปิดกล้อง';
         document.getElementById('liveBanner').textContent = 'ปิดกล้องแล้ว';
         return;
       }
+      await requestWakeLock();
       await startCameraStream();
     }
 
@@ -214,107 +219,94 @@
       if (typeof faceapi === 'undefined') { banner.textContent = 'กำลังโหลดไลบรารี AI กรุณารอสักครู่...'; return; }
       try {
         if (!modelsLoaded) {
-          banner.textContent = 'กำลังโหลดโมเดล AI ตรวจจับใบหน้า (ครั้งแรก ~5 วินาที)...';
+          banner.textContent = 'กำลังโหลดโมเดล AI (ครั้งแรก ~5 วินาที)...';
           await Promise.all([
             faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
             faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
             faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
           ]);
-          modelsLoaded = true;
-          buildMatcher();
+          modelsLoaded = true; buildMatcher();
         }
-        // ใช้ ideal constraints เพื่อให้เปิดกล้องมือถือ Android & iOS ได้ทุกรุ่น
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
         const vid = document.getElementById('camVideo');
-        vid.srcObject = stream;
-        await vid.play();
+        vid.srcObject = stream; await vid.play();
         running = true;
         document.getElementById('btnToggleCam').textContent = '⏹️ หยุดสแกน';
-        banner.textContent = 'กำลังตรวจจับใบหน้าแบบ Real-time...';
+        banner.textContent = 'โหมดเดินผ่านพร้อมทำงาน! (จับพร้อมกันได้หลายคน)';
 
-        const canvas = document.getElementById('overlayCanvas');
-        const ctx = canvas.getContext('2d');
+        const canvas = document.getElementById('overlayCanvas'), ctx = canvas.getContext('2d');
 
         loopTimer = setInterval(async () => {
           if (!running || vid.readyState < 2) return;
-          const displayW = vid.clientWidth, displayH = vid.clientHeight;
-          if (canvas.width !== displayW || canvas.height !== displayH) {
-            canvas.width = displayW; canvas.height = displayH;
-          }
-          ctx.clearRect(0, 0, displayW, displayH);
+          const w = vid.clientWidth, h = vid.clientHeight;
+          if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+          ctx.clearRect(0, 0, w, h);
 
-          const det = await faceapi.detectSingleFace(vid, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 })).withFaceLandmarks().withFaceDescriptor();
-          if (!det) return;
+          // จับพร้อมกันหลายใบหน้า (Multi-Face Walk-Through)
+          const detections = await faceapi.detectAllFaces(vid, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 })).withFaceLandmarks().withFaceDescriptors();
+          if (!detections || detections.length === 0) return;
 
-          // คำนวณสเกลกรอบตรวจจับให้ตรงกับขนาดจอกล้องจริง
-          const resized = faceapi.resizeResults(det, { width: displayW, height: displayH });
-          const box = resized.detection.box;
+          const resized = faceapi.resizeResults(detections, { width: w, height: h });
+          resized.forEach(det => {
+            const box = det.detection.box;
+            let color = '#38bdf8', label = 'กำลังตรวจ...';
 
-          let strokeColor = '#38bdf8'; // สีฟ้า: กำลังตรวจจับ
-          let labelText = 'กำลังตรวจสอบ...';
+            if (faceMatcher) {
+              const match = faceMatcher.findBestMatch(det.descriptor);
+              if (match.label !== 'unknown') {
+                const sid = match.label, st = FACE_DB[sid] || { fullName: sid, classRoom: '' };
+                const already = Boolean(scannedToday[sid]);
+                const nowTime = document.getElementById('liveClock').textContent;
+                const isLate = document.getElementById('chkForceLate').checked || (nowTime.slice(0, 5) > cutoffTime);
+                color = isLate ? '#f59e0b' : '#22c55e';
+                label = `${st.fullName} (${st.classRoom})${already ? ' ✓' : ''}`;
 
-          if (faceMatcher) {
-            const match = faceMatcher.findBestMatch(det.descriptor);
-            if (match.label !== 'unknown') {
-              const sid = match.label;
-              const st = FACE_DB[sid] || { fullName: sid, classRoom: '' };
-              strokeColor = '#22c55e'; // สีเขียว: พบตัวตน
-              labelText = `${st.fullName} (${st.classRoom})`;
-
-              const now = Date.now();
-              if (!cooldown[sid] || now - cooldown[sid] >= 6000) {
-                cooldown[sid] = now;
-                beep();
-                banner.textContent = '✅ ' + labelText + ' — กำลังบันทึก...';
-                sendScanToGas(sid, st);
+                if (!already) {
+                  scannedToday[sid] = nowTime;
+                  localStorage.setItem(todayKey(), JSON.stringify(scannedToday));
+                  document.getElementById('todayCount').textContent = Object.keys(scannedToday).length;
+                  pendingQueue.push({ studentId: sid, scanTime: nowTime, forceLate: document.getElementById('chkForceLate').checked });
+                  document.getElementById('queueBadge').textContent = 'คิวรอส่ง: ' + pendingQueue.length;
+                  beep();
+                  const tag = isLate ? '🔴 มาสาย' : '🟢 เข้าเรียน';
+                  const msg = `${tag}: ${st.fullName} (${st.classRoom}) เวลา ${nowTime}`;
+                  banner.textContent = msg;
+                  const logBox = document.getElementById('scanHistory');
+                  if (logBox.textContent.includes('ยังไม่มีรายการ') || logBox.textContent.includes('ล้างแคชแล้ว')) logBox.innerHTML = '';
+                  logBox.insertAdjacentHTML('afterbegin', `<div class="py-1 border-b border-slate-800">${msg}</div>`);
+                }
+              } else {
+                color = '#f43f5e'; label = 'ยังไม่ลงทะเบียน';
               }
-            } else {
-              strokeColor = '#f43f5e'; // สีแดง: ไม่พบในฐานข้อมูล
-              labelText = 'ยังไม่ลงทะเบียนใบหน้า';
             }
-          }
 
-          // วาดกรอบสี่เหลี่ยม + ป้ายชื่อบนใบหน้า
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = 4;
-          ctx.strokeRect(box.x, box.y, box.width, box.height);
-
-          ctx.font = 'bold 15px Sarabun, sans-serif';
-          const textW = ctx.measureText(labelText).width + 18;
-          ctx.fillStyle = strokeColor;
-          ctx.fillRect(box.x, Math.max(0, box.y - 30), textW, 28);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(labelText, box.x + 9, Math.max(20, box.y - 10));
+            ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.strokeRect(box.x, box.y, box.width, box.height);
+            ctx.font = 'bold 14px Sarabun, sans-serif';
+            const tw = ctx.measureText(label).width + 16;
+            ctx.fillStyle = color; ctx.fillRect(box.x, Math.max(0, box.y - 28), tw, 26);
+            ctx.fillStyle = '#ffffff'; ctx.fillText(label, box.x + 8, Math.max(19, box.y - 9));
+          });
         }, 450);
-      } catch (e) {
-        banner.textContent = 'เปิดกล้องไม่สำเร็จ: ' + e.message;
-      }
+      } catch (e) { banner.textContent = 'เปิดกล้องไม่สำเร็จ: ' + e.message; }
     }
 
-    async function sendScanToGas(sid, st) {
-      const banner = document.getElementById('liveBanner');
+    async function flushBatchQueue() {
+      if (isSyncing || pendingQueue.length === 0) return;
+      isSyncing = true;
+      const batch = pendingQueue.splice(0, pendingQueue.length);
+      document.getElementById('queueBadge').textContent = 'กำลังส่ง ' + batch.length + ' คน...';
       try {
         const res = await fetch(GAS_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            apiKey: API_KEY, deviceId: DEVICE_ID, studentId: sid,
-            forceLate: document.getElementById('chkForceLate').checked
-          })
+          method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ apiKey: API_KEY, action: 'BATCH_FACE_SCAN', deviceId: DEVICE_ID, items: batch })
         });
         const data = await res.json();
-        const label = data.duplicate ? '⚠️ สแกนซ้ำ' : (data.status === 'LATE' ? '🔴 มาสาย' : '🟢 มาทันเวลา');
-        const msg = `${label}: ${st.fullName} (${st.classRoom}) เวลา ${data.time || ''}`;
-        banner.textContent = msg;
-        const logBox = document.getElementById('scanHistory');
-        if (logBox.textContent.includes('ยังไม่มีรายการ')) logBox.innerHTML = '';
-        logBox.insertAdjacentHTML('afterbegin', `<div class="py-1 border-b border-slate-800">${msg}</div>`);
+        if (!data.ok) throw new Error(data.error || 'ส่งไม่สำเร็จ');
+        document.getElementById('queueBadge').textContent = 'คิวรอส่ง: ' + pendingQueue.length;
       } catch (e) {
-        banner.textContent = 'ส่งข้อมูลไม่สำเร็จ: ' + e.message;
-      }
+        pendingQueue = batch.concat(pendingQueue); // คืนเข้าคิวไว้ส่งรอบถัดไป
+        document.getElementById('queueBadge').textContent = 'รอส่งซ้ำ: ' + pendingQueue.length;
+      } finally { isSyncing = false; }
     }
   </script>
 </body>
