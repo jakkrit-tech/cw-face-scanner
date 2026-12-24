@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CW Smart Care - จุดสแกนใบหน้าหน้าประตูโรงเรียน</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>body { font-family: 'Sarabun', sans-serif; }</style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-red-900/95 border-b border-red-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full bg-white text-red-900 font-bold flex items-center justify-center text-sm shadow">CW</div>
+      <div>
+        <h1 class="font-bold text-base md:text-lg leading-tight">CW Smart Care — จุดสแกนใบหน้าอัจฉริยะ</h1>
+        <p class="text-xs text-red-200" id="statusBar">สถานะ: พร้อมตั้งค่าการเชื่อมต่อ</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 text-xs">
+      <span id="dbBadge" class="px-3 py-1 rounded-full bg-white/15 font-bold">ฐานข้อมูล: 0 คน</span>
+      <button onclick="document.getElementById('cfgModal').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl bg-white text-red-900 font-bold">⚙️ ตั้งค่า URL</button>
+    </div>
+  </header>
+
+  <!-- Main Camera Area -->
+  <main class="flex-1 max-w-4xl w-full mx-auto p-4 flex flex-col items-center justify-center gap-4">
+    <div class="relative w-full max-w-2xl aspect-[4/3] bg-black rounded-3xl overflow-hidden border-4 border-slate-700 shadow-2xl">
+      <video id="camVideo" autoplay muted playsinline class="w-full h-full object-cover"></video>
+      <div id="liveBanner" class="absolute bottom-4 left-4 right-4 bg-black/75 backdrop-blur px-4 py-3 rounded-2xl text-center text-sm md:text-base font-bold text-emerald-300">
+        กดปุ่ม "เริ่มเปิดกล้องสแกนใบหน้า" ด้านล่างเพื่อเริ่มต้น
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-center gap-3 text-sm font-bold">
+      <button id="btnToggleCam" onclick="toggleScanner()" class="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg">📷 เริ่มเปิดกล้องสแกนใบหน้า</button>
+      <label class="flex items-center gap-2 bg-slate-800 px-4 py-3 rounded-2xl border border-slate-700 cursor-pointer text-xs">
+        <input type="checkbox" id="chkForceLate" class="w-4 h-4 accent-red-600">
+        <span>บังคับบันทึกเป็น "มาสาย" ทันที</span>
+      </label>
+    </div>
+
+    <!-- Recent Scan Log -->
+    <div class="w-full max-w-2xl bg-slate-800/80 border border-slate-700 rounded-2xl p-4">
+      <h2 class="text-xs font-bold text-slate-400 mb-2">ประวัติการสแกนล่าสุด</h2>
+      <div id="scanHistory" class="space-y-1.5 text-xs max-h-40 overflow-y-auto text-slate-200">
+        <p class="text-slate-500">ยังไม่มีรายการสแกน</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Config Modal -->
+  <div id="cfgModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-3 text-sm">
+      <h3 class="font-bold text-base text-white">ตั้งค่าการเชื่อมต่อ CW Smart Care</h3>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Web App URL (ลงท้ายด้วย /exec)</label>
+        <input type="url" id="inpGasUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">DEVICE_API_KEY (จากหน้า Super Admin)</label>
+        <input type="text" id="inpApiKey" value="CW-FINGER-2569" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white font-mono">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">ชื่อจุดสแกน (Device ID)</label>
+        <input type="text" id="inpDeviceId" value="GATE_FACE_01" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-xs text-white">
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="document.getElementById('cfgModal').classList.add('hidden')" class="flex-1 py-2 rounded-xl border border-slate-600 text-xs font-bold">ปิด</button>
+        <button onclick="saveConfig()" class="flex-1 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">บันทึก & โหลดข้อมูล</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+    let GAS_URL = localStorage.getItem('cw_gas_url') || '';
+    let API_KEY = localStorage.getItem('cw_api_key') || 'CW-FINGER-2569';
+    let DEVICE_ID = localStorage.getItem('cw_device_id') || 'GATE_FACE_01';
+    let FACE_DB = {}, faceMatcher = null, modelsLoaded = false, running = false, stream = null, loopTimer = null;
+    const cooldown = {};
+
+    window.onload = () => {
+      document.getElementById('inpGasUrl').value = GAS_URL;
+      document.getElementById('inpApiKey').value = API_KEY;
+      document.getElementById('inpDeviceId').value = DEVICE_ID;
+      if (!GAS_URL) document.getElementById('cfgModal').classList.remove('hidden');
+      else loadFaceDb();
+    };
+
+    function saveConfig() {
+      GAS_URL = document.getElementById('inpGasUrl').value.trim();
+      API_KEY = document.getElementById('inpApiKey').value.trim();
+      DEVICE_ID = document.getElementById('inpDeviceId').value.trim() || 'GATE_FACE_01';
+      localStorage.setItem('cw_gas_url', GAS_URL);
+      localStorage.setItem('cw_api_key', API_KEY);
+      localStorage.setItem('cw_device_id', DEVICE_ID);
+      document.getElementById('cfgModal').classList.add('hidden');
+      loadFaceDb();
+    }
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = 960; g.gain.value = 0.2;
+        o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 150);
+      } catch (e) {}
+    }
+
+    async function loadFaceDb() {
+      if (!GAS_URL) return;
+      document.getElementById('statusBar').textContent = 'กำลังโหลดฐานข้อมูลใบหน้าจาก Google Drive...';
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ apiKey: API_KEY, action: 'GET_FACE_DB' })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'โหลดข้อมูลไม่สำเร็จ');
+        FACE_DB = data.db || {};
+        document.getElementById('dbBadge').textContent = 'ฐานข้อมูล: ' + data.count + ' คน';
+        document.getElementById('statusBar').textContent = 'พร้อมใช้งาน (ตัดสายเวลา ' + (data.cutoffTime || '08:00') + ' น.)';
+        buildMatcher();
+      } catch (e) {
+        document.getElementById('statusBar').textContent = 'เชื่อมต่อไม่สำเร็จ: ' + e.message;
+      }
+    }
+
+    function buildMatcher() {
+      if (typeof faceapi === 'undefined') return;
+      const labeled = [];
+      Object.values(FACE_DB).forEach(st => {
+        if (st.descriptors && st.descriptors.length) {
+          labeled.push(new faceapi.LabeledFaceDescriptors(st.id, st.descriptors.map(d => new Float32Array(d))));
+        }
+      });
+      faceMatcher = labeled.length ? new faceapi.FaceMatcher(labeled, 0.45) : null;
+    }
+
+    async function toggleScanner() {
+      if (running) {
+        clearInterval(loopTimer);
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        running = false;
+        document.getElementById('btnToggleCam').textContent = '📷 เริ่มเปิดกล้องสแกนใบหน้า';
+        document.getElementById('liveBanner').textContent = 'ปิดกล้องแล้ว';
+        return;
+      }
+      if (!GAS_URL) { document.getElementById('cfgModal').classList.remove('hidden'); return; }
+      const banner = document.getElementById('liveBanner');
+      try {
+        if (!modelsLoaded) {
+          banner.textContent = 'กำลังโหลดโมเดล AI (ครั้งแรก ~5 วินาที)...';
+          await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+            faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+            faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+          ]);
+          modelsLoaded = true;
+          buildMatcher();
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+        const vid = document.getElementById('camVideo');
+        vid.srcObject = stream;
+        running = true;
+        document.getElementById('btnToggleCam').textContent = '⏹️ หยุดสแกน';
+        banner.textContent = 'กำลังสแกนใบหน้าแบบ Real-time...';
+
+        loopTimer = setInterval(async () => {
+          if (!running || !faceMatcher || vid.readyState < 2) return;
+          const det = await faceapi.detectSingleFace(vid, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptor();
+          if (!det) return;
+          const match = faceMatcher.findBestMatch(det.descriptor);
+          if (match.label !== 'unknown') {
+            const sid = match.label, now = Date.now();
+            if (cooldown[sid] && now - cooldown[sid] < 6000) return;
+            cooldown[sid] = now;
+            const st = FACE_DB[sid] || { fullName: sid, classRoom: '' };
+            beep();
+            banner.textContent = '✅ ' + st.fullName + ' (' + st.classRoom + ') — กำลังบันทึก...';
+            sendScanToGas(sid, st);
+          }
+        }, 700);
+      } catch (e) {
+        banner.textContent = 'เปิดกล้องไม่สำเร็จ: ' + e.message;
+      }
+    }
+
+    async function sendScanToGas(sid, st) {
+      const banner = document.getElementById('liveBanner');
+      try {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            apiKey: API_KEY, deviceId: DEVICE_ID, studentId: sid,
+            forceLate: document.getElementById('chkForceLate').checked
+          })
+        });
+        const data = await res.json();
+        const label = data.duplicate ? '⚠️ สแกนซ้ำ' : (data.status === 'LATE' ? '🔴 มาสาย' : '🟢 มาทันเวลา');
+        const msg = `${label}: ${st.fullName} (${st.classRoom}) เวลา ${data.time || ''}`;
+        banner.textContent = msg;
+        const logBox = document.getElementById('scanHistory');
+        if (logBox.textContent.includes('ยังไม่มีรายการ')) logBox.innerHTML = '';
+        logBox.insertAdjacentHTML('afterbegin', `<div class="py-1 border-b border-slate-700/60">${msg}</div>`);
+      } catch (e) {
+        banner.textContent = 'ส่งข้อมูลไม่สำเร็จ: ' + e.message;
+      }
+    }
+  </script>
+</body>
+</html>
