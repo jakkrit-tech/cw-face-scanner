@@ -18,13 +18,13 @@
 <body class="h-screen w-screen flex flex-col lg:flex-row p-2 gap-2 select-none">
 
   <!-- ฝั่งซ้าย (60%): กล้องสดเต็มตา ไม่มีแบนเนอร์หัวจอ + แถบนาฬิกา & ONLINE ด้านล่าง -->
-  <div class="lg:w-[60%] h-[55vh] lg:h-full flex flex-col gap-2">
+  <div class="lg:w-[68%] h-[62vh] lg:h-full flex flex-col gap-2">
     <div class="relative flex-1 bg-black rounded-2xl overflow-hidden shadow-lg border-2 border-slate-300">
-      <video id="camVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-      <canvas id="camOverlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+      <video id="camVideo" autoplay playsinline muted class="w-full h-full object-contain"></video>
+      <canvas id="camOverlay" class="absolute inset-0 w-full h-full object-contain pointer-events-none"></canvas>
 
       <!-- กรอบโซนตรวจจับสีเขียว -->
-      <div class="absolute inset-[14%] pointer-events-none">
+      <div class="absolute inset-[6%] pointer-events-none">
         <div class="w-8 h-8 corner-tl absolute top-0 left-0"></div>
         <div class="w-8 h-8 corner-tr absolute top-0 right-0"></div>
         <div class="w-8 h-8 corner-bl absolute bottom-0 left-0"></div>
@@ -61,7 +61,7 @@
   </div>
 
   <!-- ฝั่งขวา (40%): การ์ดเปรียบเทียบสด (ภาพสดจากกล้อง เทียบ รูปโปรไฟล์นักเรียน + รหัสตัวใหญ่) -->
-  <div class="lg:w-[40%] flex-1 lg:h-full bg-rose-50/70 rounded-2xl border-2 border-red-200 p-2.5 overflow-y-auto space-y-2 shadow-inner" id="recentCardsList">
+  <div class="lg:w-[32%] flex-1 lg:h-full bg-rose-50/70 rounded-2xl border-2 border-red-200 p-2.5 overflow-y-auto space-y-2 shadow-inner" id="recentCardsList">
     <div class="h-full flex flex-col items-center justify-center text-slate-400 text-sm text-center p-6">
       <p class="font-bold text-slate-500">รอรับสัญญาณใบหน้านักเรียน...</p>
       <p class="text-xs mt-1">เมื่อนักเรียนเดินผ่าน ภาพสดจะถูกเทียบคู่กับรูปโปรไฟล์ทันที</p>
@@ -208,7 +208,7 @@
 
     async function initCameraStream() {
       if (camStream) camStream.getTracks().forEach(t => t.stop());
-      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } });
       document.getElementById('camVideo').srcObject = camStream;
     }
     async function switchCameraFacing() {
